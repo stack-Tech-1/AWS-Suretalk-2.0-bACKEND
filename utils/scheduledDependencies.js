@@ -189,6 +189,128 @@ async function reschedulePhoneMessage(req, res, message) {
   }
 }
 
+// ── Changing the date on the phone menu ──────────────────────────────────────────────────────────────
+// The caller keys in year, month, day and hour (24-hour clock) in their own time zone (the phone line's
+// default is New York time, the same as when they schedule). Every answer carries `say`: the sentence the
+// phone menu reads out, in the caller's language.
+const MAX_RESCHEDULE_MS = 10 * 366 * 24 * 60 * 60 * 1000;
+
+const zoneOffsetMs = (tz, t) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(new Date(t)).map(x => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - t;
+};
+// Local wall-clock time in `tz` → the real moment (summer time handled)
+const localToUtc = (y, mo, d, h, tz) => {
+  const guess = Date.UTC(y, mo - 1, d, h);
+  let t = guess - zoneOffsetMs(tz, guess);
+  t = guess - zoneOffsetMs(tz, t);
+  return new Date(t);
+};
+const validZone = (tz) => {
+  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; }
+};
+
+const RESCHEDULE_SAY = {
+  en: {
+    done: (w) => `Done. This message will now be sent on ${w}.`,
+    invalid: 'That date is not valid. Please try again.',
+    tooSoon: 'That time has already passed, or is less than 5 minutes away. Please choose a later time.',
+    tooFar: 'Please choose a date within the next 10 years.',
+    closed: "This message is already being sent or is no longer scheduled, so its date can't be changed.",
+    error: 'Sorry, the date could not be changed right now. Please try again later.',
+  },
+  es: {
+    done: (w) => `Listo. Este mensaje ahora se enviará el ${w}.`,
+    invalid: 'Esa fecha no es válida. Inténtelo de nuevo.',
+    tooSoon: 'Esa hora ya pasó o faltan menos de 5 minutos. Elija una hora posterior.',
+    tooFar: 'Elija una fecha dentro de los próximos 10 años.',
+    closed: 'Este mensaje ya se está enviando o ya no está programado, así que no se puede cambiar su fecha.',
+    error: 'Lo sentimos, no se pudo cambiar la fecha en este momento. Inténtelo más tarde.',
+  },
+};
+
+// "Tuesday, January 5, 2027 at 2 PM, Eastern time" / "martes, 5 de enero de 2027, a las 14:00, hora del Este"
+function spokenDate(when, tz, lang) {
+  const loc = lang === 'es' ? 'es-MX' : 'en-US';
+  const day = new Intl.DateTimeFormat(loc, { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(when);
+  const time = new Intl.DateTimeFormat(loc, lang === 'es'
+    ? { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
+    : { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(when).replace(':00 ', ' ');
+  const eastern = tz === 'America/New_York';
+  return lang === 'es'
+    ? `${day}, a las ${time}${eastern ? ', hora del Este' : ''}`
+    : `${day} at ${time}${eastern ? ', Eastern time' : ''}`;
+}
+
+/**
+ * A caller changed a scheduled message's date on the phone menu.
+ *   body: { userId, appScheduleId ("app-<id>") or scheduleId (phone line id), year, month, day, hour, tz, lang }
+ *   ownerOf(phone): the app account id for a phone number, or null
+ * Returns { status, success, say, scheduledFor }.
+ */
+async function rescheduleFromPhone(body, ownerOf) {
+  const lang = body.lang === 'es' ? 'es' : 'en';
+  const S = RESCHEDULE_SAY[lang];
+  const tz = body.tz && validZone(body.tz) ? body.tz : (process.env.IVR_DEFAULT_TIMEZONE || 'America/New_York');
+  const answer = (status, success, say, extra = {}) => ({ status, success, say, ...extra });
+
+  const [y, mo, d, h] = [body.year, body.month, body.day, body.hour].map(v => (/^\d{1,4}$/.test(String(v ?? '').trim()) ? +String(v).trim() : NaN));
+  const realDay = y >= 2000 && mo >= 1 && mo <= 12 && d >= 1 && h >= 0 && h <= 23
+    && new Date(Date.UTC(y, mo - 1, d)).getUTCDate() === d;
+  if (!realDay) return answer(400, false, S.invalid, { code: 'INVALID_DATE' });
+
+  const when = localToUtc(y, mo, d, h, tz);
+  if (when.getTime() < Date.now() + MIN_RESCHEDULE_MS) return answer(400, false, S.tooSoon, { code: 'SCHEDULE_TOO_SOON' });
+  if (when.getTime() > Date.now() + MAX_RESCHEDULE_MS) return answer(400, false, S.tooFar, { code: 'SCHEDULE_TOO_FAR' });
+  const done = () => answer(200, true, S.done(spokenDate(when, tz, lang)), { scheduledFor: when.toISOString() });
+  const closed = () => answer(409, false, S.closed, { code: 'PHONE_SCHEDULE_CLOSED' });
+
+  // Scheduled in the app: the app sends it, so only the app's copy changes
+  if (body.appScheduleId) {
+    const id = String(body.appScheduleId).replace(/^app-/, '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return closed();
+    const owner = await ownerOf(body.userId);
+    if (!owner) return closed();
+    const r = await pool.query(
+      `UPDATE scheduled_messages SET scheduled_for = $1, updated_at = NOW(),
+              metadata = COALESCE(metadata, '{}'::jsonb) || '{"rescheduledVia":"phone"}'::jsonb
+       WHERE id = $2 AND user_id = $3 AND delivery_status = 'scheduled' AND scheduled_for > NOW()
+       RETURNING id`,
+      [when, id, owner]
+    );
+    return r.rowCount ? done() : closed();
+  }
+
+  // Scheduled on a call: the phone line sends it at its saved time, so that time changes first,
+  // only if the message belongs to this caller and is still waiting.
+  if (!body.scheduleId) return closed();
+  const now = new Date().toISOString();
+  try {
+    await dynamo().send(new UpdateCommand({
+      TableName: process.env.DYNAMO_SCHEDULES_TABLE || 'SCHEDULES',
+      Key: { scheduleId: String(body.scheduleId) },
+      UpdateExpression: 'SET scheduledFor = :when, rescheduledAt = :now',
+      ConditionExpression: 'userId = :u AND #s = :pending AND scheduledFor > :now',
+      ExpressionAttributeNames: { '#s': 'status' },
+      ExpressionAttributeValues: { ':when': when.toISOString(), ':now': now, ':pending': 'PENDING', ':u': phoneLineId(body.userId) },
+    }));
+  } catch (err) {
+    if (err.name === 'ConditionalCheckFailedException') return closed();
+    console.error('Phone reschedule failed:', err.message);
+    return answer(502, false, S.error, { code: 'PHONE_LINE_UNAVAILABLE' });
+  }
+  // The app's copy shows the new time too (none for callers without an app account)
+  await pool.query(
+    `UPDATE scheduled_messages SET scheduled_for = $1, updated_at = NOW()
+     WHERE metadata->>'ivrScheduleId' = $2 AND delivery_status = 'scheduled'`,
+    [when, String(body.scheduleId)]
+  ).catch(err => console.error('App copy of phone reschedule not updated:', err.message));
+  return done();
+}
+
 // Throws if a message can't be cancelled, so its recording is not deleted while it is still due to send
 async function cancelDependentMessages(messages, phone) {
   for (const m of messages) {
@@ -238,4 +360,4 @@ async function clearScheduledBeforeDelete(req, res, { voiceNoteId, recordings })
   }
 }
 
-module.exports = { findDependentMessages, cancelDependentMessages, clearScheduledBeforeDelete, cancelOnPhoneLine, reschedulePhoneMessage, recordingKey };
+module.exports = { findDependentMessages, cancelDependentMessages, clearScheduledBeforeDelete, cancelOnPhoneLine, reschedulePhoneMessage, rescheduleFromPhone, recordingKey, spokenDate, localToUtc };

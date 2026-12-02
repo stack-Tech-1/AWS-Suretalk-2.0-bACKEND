@@ -27,7 +27,7 @@ const { authenticate } = require('./middleware/auth');
 const { requireAudioSignature, signedEc2RecordingUrl, signedEc2S3Url, TTL: AUDIO_TTL } = require('./utils/audioSigning');
 const { archiveDeletedFromPhone } = require('./utils/recordingArchive');
 const willRelease = require('./utils/willRelease');
-const { findDependentMessages, cancelDependentMessages, recordingKey } = require('./utils/scheduledDependencies');
+const { findDependentMessages, cancelDependentMessages, recordingKey, rescheduleFromPhone } = require('./utils/scheduledDependencies');
 const EC2_STREAM_URL = process.env.EC2_STREAM_URL || 'https://test-api.suretalknow.com';
 
 const settingsRoutes = require('./routes/settings');
@@ -710,6 +710,13 @@ async function handlePhoneScheduleUpdate(req, res) {
     return res.json({ success: true });
   }
 
+  //   { action: 'reschedule', appScheduleId | scheduleId, userId, year, month, day, hour, tz, lang }
+  //   a caller changed the date on the phone menu; the answer's `say` is read out to them
+  if (action === 'reschedule') {
+    const { status: code, ...result } = await rescheduleFromPhone(req.body, findUserIdByPhone);
+    return res.status(code).json(result);
+  }
+
   if (!scheduleId) return res.status(400).json({ success: false, error: 'Missing scheduleId' });
   if (action === 'cancel') {
     const r = await pool.query(
@@ -738,7 +745,7 @@ async function handlePhoneScheduleUpdate(req, res) {
 }
 
 app.post('/api/sync/schedule', syncAuth, async (req, res) => {
-  if (req.body?.action === 'cancel' || req.body?.action === 'status') {
+  if (req.body?.action === 'cancel' || req.body?.action === 'status' || req.body?.action === 'reschedule') {
     return handlePhoneScheduleUpdate(req, res).catch(err => {
       console.error('Phone schedule update failed:', err.message);
       res.status(500).json({ success: false, error: 'Failed to update scheduled message' });
