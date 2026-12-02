@@ -520,7 +520,7 @@ router.post('/users/:id/resync', authenticateSuperAdmin, async (req, res) => {
 
 // ── Sync dead letters (App → phone line items that failed every attempt) ─────
 const EVENT_LABELS = {
-  'sync-user': 'Account update', 'sync-slot': 'Memory slot', 'sync-will': 'Voice will',
+  'sync-user': 'Account update', 'sync-slot': 'Memory slot', 'sync-will': 'Legacy Statement',
   'delete-user': 'Account deletion', 'sync-credential': 'Login details',
 };
 
@@ -556,7 +556,7 @@ router.get('/sync/dead-letters', authenticateSuperAdmin, async (req, res) => {
       data: {
         deadLetters: r.rows.map(d => ({
           ...d,
-          label: d.event_type === 'sync-slot' && d.payload?.kind === 'will' ? 'Voice will' : (EVENT_LABELS[d.event_type] || d.event_type),
+          label: d.event_type === 'sync-slot' && d.payload?.kind === 'will' ? 'Legacy Statement' : (EVENT_LABELS[d.event_type] || d.event_type),
           editable: d.event_type === 'sync-slot'
         })),
         total: r.rows.length,

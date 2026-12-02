@@ -57,7 +57,7 @@ const tzOf = (will) => (will.owner_timezone && validTz(will.owner_timezone) ? wi
 const hash = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
 
 const dateText = (date, tz) => new Date(date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: tz || DEFAULT_TZ });
-const willTitle = (w) => w.title || (w.will_slot_number ? `Phone voice will ${w.will_slot_number}` : 'Your voice will');
+const willTitle = (w) => w.title || (w.will_slot_number ? `Phone Legacy Statement ${w.will_slot_number}` : 'Your Legacy Statement');
 // Who recorded the will, for messages to other people. Phone-only owners have no name on file.
 const ownerLabel = (w, spoken = false) => {
   if (w.owner_name && String(w.owner_name).trim()) return String(w.owner_name).trim();
@@ -195,8 +195,8 @@ function warningCallTwiml(will, audience) {
   const base = apiBaseUrl();
   const when = dateText(will.release_date, tzOf(will));
   const intro = audience === 'owner'
-    ? `Hello, this is SureTalk. Your voice will is set to be released on ${when}.`
-    : `Hello, this is SureTalk. ${ownerLabel(will, true)} named you as a trusted contact. Their voice will is set to be released on ${when}, and they have not answered our reminders.`;
+    ? `Hello, this is SureTalk. Your Legacy Statement is set to be released on ${when}.`
+    : `Hello, this is SureTalk. ${ownerLabel(will, true)} named you as a trusted contact. Their Legacy Statement is set to be released on ${when}, and they have not answered our reminders.`;
   const choices = audience === 'owner'
     ? 'To postpone it by 30 days, press 1. To choose a new date, press 2. To let it go out as planned, simply hang up.'
     : 'To postpone it by 30 days, press 1. To let it go out as planned, simply hang up.';
@@ -227,7 +227,7 @@ async function sendWarning(will, stage) {
     if (will.owner_phone) {
       await attempt('ownerCall', () => placeCall(will.owner_phone, warningCallTwiml(will, 'owner')));
       await attempt('ownerText', () => sendSms(will.owner_phone,
-        `SureTalk: Your voice will is set to be released on ${when}. To postpone it or choose a new date (PIN needed): ${link} Reply STOP to opt out.`));
+        `SureTalk: Your Legacy Statement is set to be released on ${when}. To postpone it or choose a new date (PIN needed): ${link} Reply STOP to opt out.`));
     }
     if (stage === 1 && will.owner_email) {
       await attempt('ownerEmail', () => emailService.sendWillReleaseWarningEmail(will.owner_email, will.owner_name,
@@ -239,12 +239,12 @@ async function sendWarning(will, stage) {
       const tlink = await createActionLink(will, 'trusted');
       await attempt('trustedCall', () => placeCall(will.trusted_phone, warningCallTwiml(will, 'trusted')));
       await attempt('trustedText', () => sendSms(will.trusted_phone,
-        `SureTalk: ${ownerLabel(will)} named you as a trusted contact. Their voice will is set to be released on ${when}. If it should wait, postpone it here: ${tlink} Reply STOP to opt out.`));
+        `SureTalk: ${ownerLabel(will)} named you as a trusted contact. Their Legacy Statement is set to be released on ${when}. If it should wait, postpone it here: ${tlink} Reply STOP to opt out.`));
     }
     if (will.owner_phone) {
       const link = await createActionLink(will, 'owner');
       await attempt('ownerText', () => sendSms(will.owner_phone,
-        `SureTalk: Last reminder. Your voice will is released tomorrow, ${when}. To postpone (PIN needed): ${link} Reply STOP to opt out.`));
+        `SureTalk: Last reminder. Your Legacy Statement is released tomorrow, ${when}. To postpone (PIN needed): ${link} Reply STOP to opt out.`));
     }
   }
   return sent;
@@ -271,7 +271,7 @@ async function deliverWill(will, { willAudioUrl, buildRecipients }) {
     if (r.phone && audioUrl) {
       try {
         await placeCall(r.phone, `<?xml version="1.0" encoding="UTF-8"?><Response>` +
-          SAY(`Hello. This is SureTalk, with a voice will that ${ownerSpoken} recorded for you.`) + '<Pause length="1"/>' +
+          SAY(`Hello. This is SureTalk, with a Legacy Statement that ${ownerSpoken} recorded for you.`) + '<Pause length="1"/>' +
           `<Play>${xml(audioUrl)}</Play><Pause length="1"/>` +
           SAY('We have also sent you a private link so you can listen again. Goodbye.') + '</Response>');
         callStatus = 'sent';
@@ -279,7 +279,7 @@ async function deliverWill(will, { willAudioUrl, buildRecipients }) {
     }
     if (r.phone) {
       try {
-        await sendSms(r.phone, `SureTalk: ${ownerName} left a voice will for you. Listen privately here (link works until ${expiresDate}): ${listenUrl}\n\nReply STOP to opt out.`);
+        await sendSms(r.phone, `SureTalk: ${ownerName} left a Legacy Statement for you. Listen privately here (link works until ${expiresDate}): ${listenUrl}\n\nReply STOP to opt out.`);
         smsStatus = 'sent';
       } catch (err) { smsStatus = 'failed'; logger.warn(`Will ${will.id} release text to ${last4(r.phone)} failed: ${err.message}`); }
     }

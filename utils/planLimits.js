@@ -28,10 +28,10 @@ const effectiveLimit = (tier, kind, stored) => {
 function willLimitMessage(n, tier) {
   const max = limitsFor(tier).wills;
   if (n < max) return null;
-  if (max === 0) return 'Voice wills are part of Legacy Vault Premium.';
+  if (max === 0) return 'Legacy Statements are part of Legacy Vault Premium.';
   return n > max
-    ? `You have ${n} voice wills and your plan allows ${max}. They are kept, but delete ${n - max + 1} to add a new one.`
-    : `Voice will limit reached (${max} on your plan). Delete one to add another.`;
+    ? `You have ${n} Legacy Statements and your plan allows ${max}. They are kept, but delete ${n - max + 1} to add a new one.`
+    : `Legacy Statement limit reached (${max} on your plan). Delete one to add another.`;
 }
 
 // A voice will recording can be up to 5 minutes long (the phone line stops will recordings at 5 minutes too)

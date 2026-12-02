@@ -26,7 +26,7 @@ const client = () => {
 const EVENT_LABELS = {
   create_user: 'New phone-line account', update_user: 'PIN or phone number change', unsubscribe: 'Unsubscribe',
   create_slot: 'New keypad recording', delete_slot: 'Deleted keypad recording', update_contact: 'Contact change',
-  create_will: 'New voice will', delete_will: 'Deleted voice will', create_schedule: 'Scheduled message',
+  create_will: 'New Legacy Statement', delete_will: 'Deleted Legacy Statement', create_schedule: 'Scheduled message',
 };
 
 const isAccessDenied = (err) => /AccessDenied|not authorized/i.test(`${err?.name} ${err?.message}`);

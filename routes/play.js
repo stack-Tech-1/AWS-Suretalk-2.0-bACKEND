@@ -139,7 +139,7 @@ router.get('/will/:token', async (req, res) => {
     });
   } catch (error) {
     console.error('Will link error:', error);
-    res.status(500).json({ success: false, error: 'Failed to load this voice will' });
+    res.status(500).json({ success: false, error: 'Failed to load this Legacy Statement' });
   }
 });
 

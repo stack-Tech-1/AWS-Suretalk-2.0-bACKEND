@@ -17,7 +17,7 @@ const TWILIO_ONLY = `(vn.s3_key ~ '^RE[0-9a-fA-F]{32}$' OR (COALESCE(vn.source, 
 const bucketLabel = (name) => {
   if (name === BUCKETS.VOICE_NOTES) return 'Voice notes';
   if (name === BUCKETS.LEGACY_VAULT) return 'Legacy Vault';
-  if (name === BUCKETS.WILLS) return 'Voice wills';
+  if (name === BUCKETS.WILLS) return 'Legacy Statements';
   return name || 'Unknown';
 };
 

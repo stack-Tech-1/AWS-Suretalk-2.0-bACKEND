@@ -109,7 +109,7 @@ async function buildRecipients(will) {
   return recipients.map(r => ({ ...r, reachable: !!(r.phone || r.email) }));
 }
 
-const willTitle = (w) => w.title || (w.source === 'ivr' ? `Phone voice will${w.will_slot_number ? ` (slot ${w.will_slot_number})` : ''}` : 'Untitled will');
+const willTitle = (w) => w.title || (w.source === 'ivr' ? `Phone Legacy Statement${w.will_slot_number ? ` (slot ${w.will_slot_number})` : ''}` : 'Untitled statement');
 
 // ── Stats ────────────────────────────────────────────────────────────────────
 router.get('/wills/stats', authenticateAdmin, async (req, res) => {
@@ -184,7 +184,7 @@ router.get('/wills', authenticateAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Get admin wills error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch voice wills' });
+    res.status(500).json({ success: false, error: 'Failed to fetch Legacy Statements' });
   }
 });
 
@@ -192,7 +192,7 @@ router.get('/wills', authenticateAdmin, async (req, res) => {
 router.get('/wills/:id', authenticateAdmin, async (req, res) => {
   try {
     const will = await loadWill(req.params.id);
-    if (!will) return res.status(404).json({ success: false, error: 'Voice will not found' });
+    if (!will) return res.status(404).json({ success: false, error: 'Legacy Statement not found' });
 
     const [recipients, links, people] = await Promise.all([
       buildRecipients(will),
@@ -245,7 +245,7 @@ router.get('/wills/:id', authenticateAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Get will details error:', error);
-    res.status(500).json({ success: false, error: 'Failed to load voice will' });
+    res.status(500).json({ success: false, error: 'Failed to load Legacy Statement' });
   }
 });
 
@@ -257,7 +257,7 @@ router.post('/wills/:id/release', authenticateAdmin, [
   try {
     if (!validationResult(req).isEmpty()) return res.status(400).json({ success: false, error: 'Release notes are too long' });
     const will = await loadWill(req.params.id);
-    if (!will) return res.status(404).json({ success: false, error: 'Voice will not found' });
+    if (!will) return res.status(404).json({ success: false, error: 'Legacy Statement not found' });
     if (will.admin_removed_at) return res.status(400).json({ success: false, error: 'This will was removed from service. Restore it before releasing.' });
     if (will.is_released) return res.status(400).json({ success: false, error: 'This will has already been released' });
     // Wills on the automatic rules release themselves on their date. Admins can release one by hand
@@ -295,7 +295,7 @@ router.post('/wills/:id/release', authenticateAdmin, [
           await twilioClient.messages.create({
             to: r.phone,
             from: process.env.TWILIO_PHONE_NUMBER,
-            body: `SureTalk: ${ownerName} left a voice will for you. Listen privately here (link works until ${expiresDate}): ${listenUrl}\n\nReply STOP to opt out.`
+            body: `SureTalk: ${ownerName} left a Legacy Statement for you. Listen privately here (link works until ${expiresDate}): ${listenUrl}\n\nReply STOP to opt out.`
           });
           smsStatus = 'sent';
         } catch (err) {
@@ -323,7 +323,7 @@ router.post('/wills/:id/release', authenticateAdmin, [
     }
 
     const delivered = results.filter(r => r.sms === 'sent' || r.email_status === 'sent').length;
-    logSystem(req.user.id, 'warning', 'Voice will released', { willId: will.id, ownerId: will.user_id, recipients: results.length, delivered });
+    logSystem(req.user.id, 'warning', 'Legacy Statement released', { willId: will.id, ownerId: will.user_id, recipients: results.length, delivered });
     logAdminAudit({
       userId: req.user.id, action: 'RELEASE_WILL', targetId: will.id,
       oldValue: { is_released: false },
@@ -334,7 +334,7 @@ router.post('/wills/:id/release', authenticateAdmin, [
     res.json({ success: true, data: { recipients: results, delivered, expiresAt } });
   } catch (error) {
     console.error('Release will error:', error);
-    res.status(500).json({ success: false, error: 'Failed to release voice will' });
+    res.status(500).json({ success: false, error: 'Failed to release Legacy Statement' });
   }
 });
 
@@ -346,7 +346,7 @@ router.post('/wills/:id/pause', authenticateAdmin, [
   try {
     if (!validationResult(req).isEmpty()) return res.status(400).json({ success: false, error: 'Reason is too long' });
     const will = await loadWill(req.params.id);
-    if (!will) return res.status(404).json({ success: false, error: 'Voice will not found' });
+    if (!will) return res.status(404).json({ success: false, error: 'Legacy Statement not found' });
     if (will.release_flow !== 'auto') return res.status(400).json({ success: false, error: 'Only wills with a release date can be paused' });
     const result = await willRelease.setPaused(will.id, true, req.user.id, req.body.reason?.trim());
     if (!result.ok) return res.status(409).json({ success: false, error: 'This will cannot be paused right now (already paused or released)' });
@@ -354,21 +354,21 @@ router.post('/wills/:id/pause', authenticateAdmin, [
     res.json({ success: true });
   } catch (error) {
     console.error('Pause will error:', error);
-    res.status(500).json({ success: false, error: 'Failed to pause voice will' });
+    res.status(500).json({ success: false, error: 'Failed to pause Legacy Statement' });
   }
 });
 
 router.post('/wills/:id/resume', authenticateAdmin, async (req, res) => {
   try {
     const will = await loadWill(req.params.id);
-    if (!will) return res.status(404).json({ success: false, error: 'Voice will not found' });
+    if (!will) return res.status(404).json({ success: false, error: 'Legacy Statement not found' });
     const result = await willRelease.setPaused(will.id, false, req.user.id);
     if (!result.ok) return res.status(409).json({ success: false, error: 'This will is not paused' });
     logAdminAudit({ userId: req.user.id, action: 'RESUME_WILL_RELEASE', targetId: will.id, newValue: { releaseDate: result.releaseDate }, ipAddress: req.ip });
     res.json({ success: true, data: { releaseDate: result.releaseDate } });
   } catch (error) {
     console.error('Resume will error:', error);
-    res.status(500).json({ success: false, error: 'Failed to resume voice will' });
+    res.status(500).json({ success: false, error: 'Failed to resume Legacy Statement' });
   }
 });
 
@@ -376,9 +376,9 @@ router.post('/wills/:id/resume', authenticateAdmin, async (req, res) => {
 router.post('/wills/:id/listen', authenticateAdmin, async (req, res) => {
   try {
     const will = await loadWill(req.params.id);
-    if (!will) return res.status(404).json({ success: false, error: 'Voice will not found' });
+    if (!will) return res.status(404).json({ success: false, error: 'Legacy Statement not found' });
     if (!will.is_released) {
-      return res.status(403).json({ success: false, error: 'Voice wills stay private until they are released.' });
+      return res.status(403).json({ success: false, error: 'Legacy Statements stay private until they are released.' });
     }
     const audioUrl = await willAudioUrl(will);
     if (!audioUrl) return res.status(404).json({ success: false, error: 'No recording found for this will' });
@@ -434,7 +434,7 @@ router.post('/wills/:id/remove', authenticateAdmin, [
   try {
     if (!validationResult(req).isEmpty()) return res.status(400).json({ success: false, error: 'Give a reason (at least 5 characters)' });
     const will = await loadWill(req.params.id);
-    if (!will) return res.status(404).json({ success: false, error: 'Voice will not found' });
+    if (!will) return res.status(404).json({ success: false, error: 'Legacy Statement not found' });
     if (will.admin_removed_at) return res.status(400).json({ success: false, error: 'This will is already removed' });
 
     // Phone-line recordings only exist in Twilio — back them up first. If that fails, change nothing.
@@ -457,12 +457,12 @@ router.post('/wills/:id/remove', authenticateAdmin, [
     await pool.query('UPDATE will_release_links SET revoked_at = CURRENT_TIMESTAMP WHERE will_id = $1 AND revoked_at IS NULL', [will.id]);
     if (will.owner_phone && will.will_slot_number) syncToIvr(ivrWillPayload(will, 'delete'), 'sync-slot');
 
-    logSystem(req.user.id, 'warning', 'Voice will removed from service', { willId: will.id, reason: req.body.reason.trim(), backupKey });
+    logSystem(req.user.id, 'warning', 'Legacy Statement removed from service', { willId: will.id, reason: req.body.reason.trim(), backupKey });
     logAdminAudit({ userId: req.user.id, action: 'REMOVE_WILL', targetId: will.id, newValue: { reason: req.body.reason.trim(), recordingKept: true, backupKey }, ipAddress: req.ip });
     res.json({ success: true });
   } catch (error) {
     console.error('Remove will error:', error);
-    res.status(500).json({ success: false, error: 'Failed to remove voice will' });
+    res.status(500).json({ success: false, error: 'Failed to remove Legacy Statement' });
   }
 });
 
@@ -470,7 +470,7 @@ router.post('/wills/:id/remove', authenticateAdmin, [
 router.post('/wills/:id/restore', authenticateAdmin, async (req, res) => {
   try {
     const will = await loadWill(req.params.id);
-    if (!will) return res.status(404).json({ success: false, error: 'Voice will not found' });
+    if (!will) return res.status(404).json({ success: false, error: 'Legacy Statement not found' });
     if (!will.admin_removed_at) return res.status(400).json({ success: false, error: 'This will is not removed' });
 
     await pool.query(
@@ -482,12 +482,12 @@ router.post('/wills/:id/restore', authenticateAdmin, async (req, res) => {
     await pool.query('UPDATE will_release_links SET revoked_at = NULL WHERE will_id = $1 AND expires_at > NOW()', [will.id]);
     if (will.owner_phone && will.will_slot_number) syncToIvr(ivrWillPayload(will, 'create'), 'sync-slot');
 
-    logSystem(req.user.id, 'info', 'Voice will restored', { willId: will.id });
+    logSystem(req.user.id, 'info', 'Legacy Statement restored', { willId: will.id });
     logAdminAudit({ userId: req.user.id, action: 'RESTORE_WILL', targetId: will.id, oldValue: { reason: will.admin_removed_reason }, ipAddress: req.ip });
     res.json({ success: true });
   } catch (error) {
     console.error('Restore will error:', error);
-    res.status(500).json({ success: false, error: 'Failed to restore voice will' });
+    res.status(500).json({ success: false, error: 'Failed to restore Legacy Statement' });
   }
 });
 

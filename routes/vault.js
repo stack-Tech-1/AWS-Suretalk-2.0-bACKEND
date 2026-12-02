@@ -166,10 +166,10 @@ router.get('/wills', authenticate, validateTier('LEGACY_VAULT_PREMIUM'), async (
     });
 
   } catch (error) {
-    console.error('Get voice wills error:', error);
+    console.error('Get Legacy Statements error:', error);
     res.status(500).json({
       success: false,
-      error: 'Failed to fetch voice wills'
+      error: 'Failed to fetch Legacy Statements'
     });
   }
 });
@@ -216,7 +216,7 @@ router.post('/wills', authenticate, validateTier('LEGACY_VAULT_PREMIUM'), [
     if (!capacity.canCreate) return res.status(403).json({ success: false, code: 'WILL_LIMIT', error: capacity.message });
     // Up to 5 minutes per will (a couple of seconds of leeway for how browsers measure length)
     if (Number(req.body.duration) > WILL_MAX_SECONDS + 2) {
-      return res.status(400).json({ success: false, code: 'WILL_TOO_LONG', error: 'A voice will can be up to 5 minutes long.' });
+      return res.status(400).json({ success: false, code: 'WILL_TOO_LONG', error: 'A Legacy Statement can be up to 5 minutes long.' });
     }
 
     // Keep only beneficiaries that are this user's own contacts
@@ -277,7 +277,7 @@ router.post('/wills', authenticate, validateTier('LEGACY_VAULT_PREMIUM'), [
 
     res.status(201).json({
       success: true,
-      message: 'Voice will created successfully',
+      message: 'Legacy Statement created successfully',
       data: {
         ...will,
         ivrPlaybackUrl,
@@ -288,10 +288,10 @@ router.post('/wills', authenticate, validateTier('LEGACY_VAULT_PREMIUM'), [
     });
 
   } catch (error) {
-    console.error('Create voice will error:', error);
+    console.error('Create Legacy Statement error:', error);
     res.status(500).json({
       success: false,
-      error: 'Failed to create voice will'
+      error: 'Failed to create Legacy Statement'
     });
   }
 });
@@ -561,7 +561,7 @@ router.get('/wills/capacity', authenticate, validateTier('LEGACY_VAULT_PREMIUM')
     res.json({ success: true, data: { used, max, canCreate } });
   } catch (error) {
     console.error('Get will capacity error:', error);
-    res.status(500).json({ success: false, error: 'Failed to check voice will limit' });
+    res.status(500).json({ success: false, error: 'Failed to check Legacy Statement limit' });
   }
 });
 
@@ -606,8 +606,8 @@ router.get('/wills/:id', authenticate, async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Get voice will error:', error);
-    res.status(500).json({ success: false, error: 'Failed to fetch voice will' });
+    console.error('Get Legacy Statement error:', error);
+    res.status(500).json({ success: false, error: 'Failed to fetch Legacy Statement' });
   }
 });
 
@@ -640,11 +640,11 @@ router.delete('/wills/:id', authenticate, async (req, res) => {
     // Fire-and-forget: keep the audio in the 2-year archive, then remove the original
     archiveThenDelete(will, { kind: 'voice-will', userId: req.user.id });
 
-    res.json({ success: true, message: 'Voice will deleted' });
+    res.json({ success: true, message: 'Legacy Statement deleted' });
 
   } catch (error) {
-    console.error('Delete voice will error:', error);
-    res.status(500).json({ success: false, error: 'Failed to delete voice will' });
+    console.error('Delete Legacy Statement error:', error);
+    res.status(500).json({ success: false, error: 'Failed to delete Legacy Statement' });
   }
 });
 

@@ -979,11 +979,11 @@ app.post('/api/sync/will-release', syncAuth, async (req, res) => {
     const when = (w) => new Date(w.release_date).toLocaleDateString(es ? 'es-US' : 'en-US',
       { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: willRelease.tzOf(w) });
     const spoken = (w) => {
-      if (w.is_released || w.release_state === 'released') return es ? 'Este testamento de voz ya fue entregado.' : 'This voice will has already been released.';
-      if (w.release_state === 'paused') return es ? 'Este testamento de voz está en espera mientras nuestro equipo lo revisa.' : 'This voice will is on hold while our team looks into it.';
+      if (w.is_released || w.release_state === 'released') return es ? 'Esta declaración de legado ya fue entregada.' : 'This Legacy Statement has already been released.';
+      if (w.release_state === 'paused') return es ? 'Esta declaración de legado está en espera mientras nuestro equipo la revisa.' : 'This Legacy Statement is on hold while our team looks into it.';
       return es
-        ? `Está programado para entregarse el ${when(w)}. Para cambiar la fecha, elija programar un testamento de voz en el menú principal.`
-        : `It is set to be released on ${when(w)}. To change the date, choose schedule a voice will from the main menu.`;
+        ? `Está programada para entregarse el ${when(w)}. Para cambiar la fecha, elija programar una declaración de legado en el menú principal.`
+        : `It is set to be released on ${when(w)}. To change the date, choose schedule a Legacy Statement from the main menu.`;
     };
 
     // Trusted contact, read out digit by digit ("ending in 4 5 6 7")
@@ -994,7 +994,7 @@ app.post('/api/sync/will-release', syncAuth, async (req, res) => {
 
     if (action === 'status') {
       const short = will.is_released || will.release_state === 'released' || will.release_state === 'paused' ? spoken(will)
-        : (es ? `Su testamento de voz se entregará el ${when(will)}, a menos que lo aplace. Le llamaremos 3 días antes.` : `Your voice will is set to be released on ${when(will)}, unless you postpone it. We will call you 3 days before.`);
+        : (es ? `Su declaración de legado se entregará el ${when(will)}, a menos que la aplace. Le llamaremos 3 días antes.` : `Your Legacy Statement is set to be released on ${when(will)}, unless you postpone it. We will call you 3 days before.`);
       return res.json({ handled: true, releaseDate: will.release_date, releaseText: spoken(will), releaseShort: short,
         hasTrusted: !!will.trusted_phone, trustedText: trustedText(will) });
     }
@@ -1003,7 +1003,7 @@ app.post('/api/sync/will-release', syncAuth, async (req, res) => {
     if (action === 'set_trusted' || action === 'remove_trusted') {
       if (will.is_released || ['released', 'releasing'].includes(will.release_state)) {
         return res.json({ handled: true, ok: false, error: 'ALREADY_RELEASED',
-          releaseText: es ? 'Este testamento de voz ya fue entregado.' : 'This voice will has already been released.' });
+          releaseText: es ? 'Esta declaración de legado ya fue entregada.' : 'This Legacy Statement has already been released.' });
       }
       let phone = null, recording = null;
       if (action === 'set_trusted') {
@@ -1038,14 +1038,14 @@ app.post('/api/sync/will-release', syncAuth, async (req, res) => {
       const result = await willRelease.changeReleaseDate(will.id, { newDate: releaseDate, by: 'owner', channel: 'phone' });
       if (!result.ok) {
         const why = (es
-          ? { TOO_SOON: 'No se cambió la fecha. Elija una fecha con al menos 4 días de anticipación.', ALREADY_RELEASED: 'Este testamento de voz ya fue entregado.', BAD_DATE: 'No se cambió la fecha. La fecha no es válida.', TOO_FAR: 'No se cambió la fecha. Elija una fecha dentro de los próximos 10 años.' }
-          : { TOO_SOON: 'The date was not changed. Please choose a date at least 4 days from today.', ALREADY_RELEASED: 'This voice will has already been released.', BAD_DATE: 'The date was not changed. That date is not valid.', TOO_FAR: 'The date was not changed. Please choose a date within the next 10 years.' })[result.error];
+          ? { TOO_SOON: 'No se cambió la fecha. Elija una fecha con al menos 4 días de anticipación.', ALREADY_RELEASED: 'Esta declaración de legado ya fue entregada.', BAD_DATE: 'No se cambió la fecha. La fecha no es válida.', TOO_FAR: 'No se cambió la fecha. Elija una fecha dentro de los próximos 10 años.' }
+          : { TOO_SOON: 'The date was not changed. Please choose a date at least 4 days from today.', ALREADY_RELEASED: 'This Legacy Statement has already been released.', BAD_DATE: 'The date was not changed. That date is not valid.', TOO_FAR: 'The date was not changed. Please choose a date within the next 10 years.' })[result.error];
         return res.json({ handled: true, ok: false, error: result.error,
           releaseText: why || (es ? 'No se pudo cambiar la fecha. Inténtelo de nuevo.' : 'The date could not be changed. Please try again.') });
       }
       const w = { ...will, ...result.will };
       return res.json({ handled: true, ok: true, releaseDate: result.will.release_date,
-        releaseText: es ? `Listo. Su testamento de voz ahora se entregará el ${when(w)}.` : `Done. Your voice will is now set to be released on ${when(w)}.` });
+        releaseText: es ? `Listo. Su declaración de legado ahora se entregará el ${when(w)}.` : `Done. Your Legacy Statement is now set to be released on ${when(w)}.` });
     }
     res.status(400).json({ handled: false, error: 'Invalid action' });
   } catch (err) {

@@ -932,7 +932,7 @@ router.post('/:id/convert-to-will', authenticate, validateTier('LEGACY_VAULT_PRE
     const capacity = await phoneLineContent.willCapacity(req.user.id, req.user.subscription_tier);
     if (!capacity.canCreate) return res.status(403).json({ success: false, code: 'WILL_LIMIT', error: capacity.message });
     if (Number(n.duration_seconds) > WILL_MAX_SECONDS + 2) {
-      return res.status(400).json({ success: false, code: 'WILL_TOO_LONG', error: 'A voice will can be up to 5 minutes long, and this recording is longer.' });
+      return res.status(400).json({ success: false, code: 'WILL_TOO_LONG', error: 'A Legacy Statement can be up to 5 minutes long, and this recording is longer.' });
     }
 
     // A will gets its own will slot (1–9); the note's keypad slot is freed on the phone line
@@ -968,7 +968,7 @@ router.post('/:id/convert-to-will', authenticate, validateTier('LEGACY_VAULT_PRE
         .catch(err => console.warn('Will sync to phone line failed (queued for retry):', err.message));
     }
 
-    res.json({ success: true, message: 'Recording moved to Voice Wills' });
+    res.json({ success: true, message: 'Recording moved to Legacy Statements' });
 
   } catch (error) {
     console.error('Convert to will error:', error);

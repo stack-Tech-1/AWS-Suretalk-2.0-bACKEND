@@ -174,7 +174,7 @@ class EmailService {
           nextRetryDate ? ['Next retry', nextRetryDate] : null,
         ]),
         isLastWarning
-          ? t.callout('If payment is not resolved, your plan will move to the free Lite plan. Nothing is deleted, but you won\'t be able to add new recordings above the Lite limit, and voice wills stay locked until you subscribe again.', { tone: 'warn', title: 'This is our final attempt' })
+          ? t.callout('If payment is not resolved, your plan will move to the free Lite plan. Nothing is deleted, but you won\'t be able to add new recordings above the Lite limit, and Legacy Statements stay locked until you subscribe again.', { tone: 'warn', title: 'This is our final attempt' })
           : t.p("We'll automatically try again. To avoid any interruption to your service, please update your payment method now."),
         t.button('Update payment method', billingUrl, { tone: 'urgent' }),
         t.divider(),
@@ -210,7 +210,7 @@ class EmailService {
       body: [
         t.greeting(userName),
         t.p('We were unable to collect your SureTalk payment after several attempts, so your subscription has ended and your account is now on the free Lite plan.'),
-        t.callout('You can still sign in and listen to everything you have saved. You can\'t add new recordings above the Lite limit, and voice wills stay locked until you subscribe again.', { tone: 'warn', title: 'What this means' }),
+        t.callout('You can still sign in and listen to everything you have saved. You can\'t add new recordings above the Lite limit, and Legacy Statements stay locked until you subscribe again.', { tone: 'warn', title: 'What this means' }),
         t.p(t.rich(t.b('Nothing has been deleted.'), ' ', again)),
         phoneOnly ? null : t.button('Choose a plan', billingUrl, { tone: 'urgent' }),
         t.divider(),
@@ -391,24 +391,24 @@ class EmailService {
   async sendWillReleasedEmail(toEmail, recipientName, { ownerName, listenUrl, expiresDate }) {
     const owner = ownerName || 'Someone';
     const html = t.render({
-      category: 'Legacy Vault', title: 'A voice will has been shared with you', toEmail,
-      preheader: `${owner} left a voice will for you on SureTalk.`,
-      reason: 'You received this email because a SureTalk member named you as a recipient of their voice will.',
+      category: 'Legacy Vault', title: 'A Legacy Statement has been shared with you', toEmail,
+      preheader: `${owner} left a Legacy Statement for you on SureTalk.`,
+      reason: 'You received this email because a SureTalk member named you as a recipient of their Legacy Statement.',
       accountLinks: false,
       body: [
         t.greeting(recipientName),
-        t.p(t.rich(t.b(owner), ' recorded a voice will on SureTalk and named you as someone who should hear it. It has now been released to you.')),
-        t.button('Listen to the voice will', listenUrl),
+        t.p(t.rich(t.b(owner), ' recorded a Legacy Statement on SureTalk and named you as someone who should hear it. It has now been released to you.')),
+        t.button('Listen to the Legacy Statement', listenUrl),
         t.callout(`This private link was created for you. Please don't forward it. It works until ${expiresDate}.`, { tone: 'neutral' }),
         t.p("If you weren't expecting this or think it reached you by mistake, reply to this email and our team will help.", { muted: true, small: true }),
       ]
     });
     return this._send({
       to: toEmail,
-      subject: `${owner} left a voice will for you on SureTalk`,
+      subject: `${owner} left a Legacy Statement for you on SureTalk`,
       html,
-      text: t.text({ title: 'A voice will has been shared with you', lines: [
-        `Hi ${recipientName || 'there'},`, '', `${owner} recorded a voice will on SureTalk and named you as someone who should hear it.`,
+      text: t.text({ title: 'A Legacy Statement has been shared with you', lines: [
+        `Hi ${recipientName || 'there'},`, '', `${owner} recorded a Legacy Statement on SureTalk and named you as someone who should hear it.`,
         `Listen here (private link, works until ${expiresDate}): ${listenUrl}`, '', 'If you think this reached you by mistake, reply to this email.'
       ] })
     });
@@ -419,24 +419,24 @@ class EmailService {
   // ══════════════════════════════════════════════════════════════════════════
   async sendWillReleaseWarningEmail(toEmail, userName, { willTitle, releaseDateText, postponeUrl }) {
     const html = t.render({
-      category: 'Legacy Vault', title: 'Your voice will is about to be released', toEmail,
-      preheader: `Your voice will is set to be released on ${releaseDateText}.`,
-      reason: 'You received this email because you have a voice will on SureTalk with a release date.',
+      category: 'Legacy Vault', title: 'Your Legacy Statement is about to be released', toEmail,
+      preheader: `Your Legacy Statement is set to be released on ${releaseDateText}.`,
+      reason: 'You received this email because you have a Legacy Statement on SureTalk with a release date.',
       body: [
         t.greeting(userName),
-        t.p(t.rich('Your voice will ', t.b(willTitle), ' is set to be released to the people you chose on ', t.b(releaseDateText), '.')),
+        t.p(t.rich('Your Legacy Statement ', t.b(willTitle), ' is set to be released to the people you chose on ', t.b(releaseDateText), '.')),
         t.p('If you are not ready for it to go out, postpone it by 30 days or choose a new date. You will need your SureTalk PIN.'),
         t.button('Postpone or change the date', postponeUrl),
-        t.callout('If you do nothing, your voice will is released on that date.', { tone: 'neutral' }),
+        t.callout('If you do nothing, your Legacy Statement is released on that date.', { tone: 'neutral' }),
         t.p('You can also call 1-855-680-4522 and use the wills menu.', { muted: true, small: true }),
       ]
     });
     return this._send({
       to: toEmail,
-      subject: `Your SureTalk voice will is set to be released on ${releaseDateText}`,
+      subject: `Your SureTalk Legacy Statement is set to be released on ${releaseDateText}`,
       html,
-      text: t.text({ title: 'Your voice will is about to be released', toEmail, lines: [
-        `Hi ${userName || 'there'},`, '', `Your voice will "${willTitle}" is set to be released on ${releaseDateText}.`,
+      text: t.text({ title: 'Your Legacy Statement is about to be released', toEmail, lines: [
+        `Hi ${userName || 'there'},`, '', `Your Legacy Statement "${willTitle}" is set to be released on ${releaseDateText}.`,
         `To postpone it or choose a new date (PIN needed): ${postponeUrl}`, '', 'If you do nothing, it is released on that date.',
         'You can also call 1-855-680-4522 and use the wills menu.'
       ] })

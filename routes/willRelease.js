@@ -27,10 +27,10 @@ async function loadWill(id) {
 }
 
 const CHANGE_ERRORS = {
-  NOT_FOUND: 'This voice will could not be found.',
-  ADMIN_FLOW: 'This voice will is released by our team, not on a date. Contact us to change it.',
-  ALREADY_RELEASED: 'This voice will has already been released.',
-  TRUSTED_LIMIT: 'This voice will has been postponed by a trusted contact 3 times in a row. The owner needs to respond, or contact us.',
+  NOT_FOUND: 'This Legacy Statement could not be found.',
+  ADMIN_FLOW: 'This Legacy Statement is released by our team, not on a date. Contact us to change it.',
+  ALREADY_RELEASED: 'This Legacy Statement has already been released.',
+  TRUSTED_LIMIT: 'This Legacy Statement has been postponed by a trusted contact 3 times in a row. The owner needs to respond, or contact us.',
   TRUSTED_POSTPONE_ONLY: 'A trusted contact can postpone by 30 days only.',
   BAD_DATE: 'Choose a valid date.',
   TOO_SOON: 'Choose a date at least 4 days from today, so there is time for the reminders.',
@@ -73,7 +73,7 @@ async function callContext(req) {
 }
 
 const sayChanged = (vr, will, result) => {
-  if (result.ok) say(vr, `Done. Your voice will is now set to be released on ${spoken(result.will.release_date, wr.tzOf(will))}. We will remind you again before then. Goodbye.`);
+  if (result.ok) say(vr, `Done. Your Legacy Statement is now set to be released on ${spoken(result.will.release_date, wr.tzOf(will))}. We will remind you again before then. Goodbye.`);
   else say(vr, `${CHANGE_ERRORS[result.error] || CHANGE_ERRORS.ERROR} Goodbye.`);
 };
 
@@ -88,7 +88,7 @@ router.post('/call/menu', urlencoded, verifyTwilio, async (req, res) => {
       // The call reached the trusted contact's own phone, so pressing 1 is their confirmation
       if (choice !== '1') { say(vr, 'Goodbye.'); return send(res, vr); }
       const result = await wr.changeReleaseDate(will.id, { postponeDays: wr.POSTPONE_DAYS, by: 'trusted', channel: 'warning_call' });
-      if (result.ok) say(vr, `Thank you. The voice will is postponed until ${spoken(result.will.release_date, wr.tzOf(will))}. Goodbye.`);
+      if (result.ok) say(vr, `Thank you. The Legacy Statement is postponed until ${spoken(result.will.release_date, wr.tzOf(will))}. Goodbye.`);
       else say(vr, `${CHANGE_ERRORS[result.error] || CHANGE_ERRORS.ERROR} Goodbye.`);
       return send(res, vr);
     }
@@ -100,7 +100,7 @@ router.post('/call/menu', urlencoded, verifyTwilio, async (req, res) => {
       const g = vr.gather({ numDigits: 8, timeout: 15, action: callUrl('date', { w: will.id, a: 'owner' }), method: 'POST' });
       say(g, 'Enter the new date as 8 digits: two for the month, two for the day, and four for the year. For example, for March 5th, 2027, enter 0 3 0 5 2 0 2 7.');
     } else {
-      say(vr, 'Your voice will stays on its current date. Goodbye.');
+      say(vr, 'Your Legacy Statement stays on its current date. Goodbye.');
       return send(res, vr);
     }
     say(vr, 'We did not get an answer. Goodbye.');
@@ -183,7 +183,7 @@ const LINK_ERRORS = {
   NOT_FOUND: 'This link is not valid.',
   USED: 'This link has already been used. The release date was updated.',
   EXPIRED: 'This link has expired.',
-  RELEASED: 'This voice will has already been released.',
+  RELEASED: 'This Legacy Statement has already been released.',
   DATE_CHANGED: 'The release date has already been changed, so this link no longer works.',
   LOCKED: 'Too many wrong attempts. This link no longer works. Call 1-855-680-4522 or sign in to change the date.',
 };
@@ -193,7 +193,7 @@ async function linkWill(req, res) {
   if (!found.ok) { fail(res, found.reason === 'NOT_FOUND' ? 404 : 410, found.reason, LINK_ERRORS[found.reason]); return null; }
   const will = await loadWill(found.link.will_id);
   if (!will || will.release_flow !== 'auto') { fail(res, 404, 'NOT_FOUND', LINK_ERRORS.NOT_FOUND); return null; }
-  if (will.release_state === 'paused') { fail(res, 409, 'PAUSED', 'This voice will is on hold while our team looks into it. Nothing is released until then.'); return null; }
+  if (will.release_state === 'paused') { fail(res, 409, 'PAUSED', 'This Legacy Statement is on hold while our team looks into it. Nothing is released until then.'); return null; }
   return { link: found.link, will };
 }
 
@@ -228,7 +228,7 @@ router.post('/link/:token/send-code', async (req, res) => {
     if (link.audience !== 'trusted' || !will.trusted_phone) return fail(res, 400, 'NOT_TRUSTED', 'This link does not need a code.');
     const issued = await issueCode(will.trusted_phone, 'will_trusted');
     if (!issued.ok) return fail(res, 429, issued.reason, 'Too many codes were sent. Wait 10 minutes and try again.');
-    await wr.sendSms(will.trusted_phone, `SureTalk: Your code to postpone the voice will is ${issued.code}. It expires in 10 minutes. Do not share it with anyone.`);
+    await wr.sendSms(will.trusted_phone, `SureTalk: Your code to postpone the Legacy Statement is ${issued.code}. It expires in 10 minutes. Do not share it with anyone.`);
     res.json({ success: true, data: { sentTo: maskPhone(will.trusted_phone) } });
   } catch (err) {
     logger.error(`Will trusted code send failed: ${err.message}`);

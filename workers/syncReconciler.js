@@ -379,7 +379,7 @@ async function runReconcile({ trigger = 'manual', runBy = null, applyFixes = tru
       if (N.relink.length || W.relink.length) {
         issues.push({
           ...who(u), type: 'CONTENT_RELINK', fixable: true,
-          label: `${both(N.relink.length, W.relink.length, 'voice note', 'voice will')} already on the phone line, but the app lost which slot: the app will be relinked (nothing is copied)`,
+          label: `${both(N.relink.length, W.relink.length, 'voice note', 'Legacy Statement')} already on the phone line, but the app lost which slot: the app will be relinked (nothing is copied)`,
           items: { notes: N.relink, wills: W.relink },
         });
       }
@@ -396,7 +396,7 @@ async function runReconcile({ trigger = 'manual', runBy = null, applyFixes = tru
       if (N.missing.length || W.missing.length) {
         issues.push({
           ...who(u), type: 'CONTENT_MISSING_ON_PHONE_LINE', fixable: true,
-          label: `${both(N.missing.length, W.missing.length, 'voice note', 'voice will')} in the app but not on their phone line${N.noRoom || W.noRoom ? ` (${N.noRoom + W.noRoom} more won't fit: no free slots)` : ''}`,
+          label: `${both(N.missing.length, W.missing.length, 'voice note', 'Legacy Statement')} in the app but not on their phone line${N.noRoom || W.noRoom ? ` (${N.noRoom + W.noRoom} more won't fit: no free slots)` : ''}`,
           items: { notes: N.missing, wills: W.missing },
         });
       }
