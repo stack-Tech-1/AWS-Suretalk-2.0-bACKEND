@@ -267,6 +267,9 @@ const processScheduledMessages = async () => {
             playerUrl,
             message.custom_message
           );
+          // The text reached them even if the call didn't: delivered. (Before, a failed call with a sent
+          // text was retried up to 3 times, texting the recipient again each time, then marked failed.)
+          deliverySuccess = true;
           console.log(`[twilio-sms] SUCCESS | msg=${sm.id} | SID=${smsSid} | elapsed=${Date.now() - smsStart}ms`);
           logger.info(`SMS delivered for message ${sm.id}, SID: ${smsSid}`);
         } catch (smsError) {
