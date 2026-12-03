@@ -660,11 +660,24 @@ app.get('/api/sync/schedules', syncAuth, async (req, res) => {
 // Phone menu "delete this voice note": is a scheduled message still due to send this recording?
 //   { userId, recording }                 answers how many
 //   { userId, recording, cancel: true }   the caller confirmed: cancels them
+//   + willSlotNumber                      "delete this Legacy Statement": also answers whether it was already
+//                                         delivered (then nothing is cancelled, and the phone line keeps it)
 app.post('/api/sync/recording-schedules', syncAuth, async (req, res) => {
-  const { userId, recording, cancel } = req.body;
+  const { userId, recording, cancel, willSlotNumber } = req.body;
   if (!userId || !recording) return res.status(400).json({ success: false, error: 'Missing userId or recording' });
   try {
     const dbUserId = await findUserIdByPhone(userId);
+    if (dbUserId && willSlotNumber) {
+      const w = (await pool.query(
+        `SELECT is_released, release_state FROM voice_wills
+         WHERE user_id = $1 AND will_slot_number = $2 AND deleted_at IS NULL
+         ORDER BY created_at DESC LIMIT 1`,
+        [dbUserId, Number(willSlotNumber)]
+      )).rows[0];
+      if (w && (w.is_released || ['released', 'releasing'].includes(w.release_state))) {
+        return res.json({ success: true, released: true, count: 0, cancelled: false });
+      }
+    }
     let voiceNoteId = null;
     if (dbUserId) {
       const wanted = recordingKey(recording);
@@ -676,7 +689,7 @@ app.post('/api/sync/recording-schedules', syncAuth, async (req, res) => {
     }
     const messages = await findDependentMessages({ userId: dbUserId, phone: userId, voiceNoteId, recordings: [recording] });
     if (cancel === true) await cancelDependentMessages(messages, userId);
-    res.json({ success: true, count: messages.length, cancelled: cancel === true });
+    res.json({ success: true, released: false, count: messages.length, cancelled: cancel === true });
   } catch (err) {
     console.error('Recording schedules check failed:', err.message);
     res.status(502).json({ success: false, error: 'Could not check scheduled messages' });
